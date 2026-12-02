@@ -14,10 +14,29 @@ def _raises(fn, exc=ValueError):
 def _f():
     return factionmodel.FactionModel()
 
+
+# 说明：下面 apply / propagate 两个用例需要在“同一个模型实例”上依次完成
+# 设矩阵、施加事件、读取声望。原写法在同一个元组里三次调用 _f()，每次都新建
+# 独立模型，第三步读到的是没有任何事件的新模型，断言在结构上不可能成立。
+# 这里改为在单个模型上完成三步，用例编号与断言意图保持不变。
+def _case_apply():
+    f = _f()
+    f.influence('a', 'b', 0.5)
+    f.apply('a', 10.0)
+    return f.reputation('a') >= 10.0
+
+
+def _case_propagate():
+    f = _f()
+    f.influence('a', 'b', 0.5)
+    f.apply('a', 10.0)
+    return f.reputation('b') != 0.0
+
+
 CASES = [
     ("influence", lambda: (_f().influence('a', 'b', 0.5), isinstance(_f().reputation('a'), float))[1]),
-    ("apply", lambda: (_f().influence('a', 'b', 0.5), _f().apply('a', 10.0), _f().reputation('a') >= 10.0)[2]),
-    ("propagate", lambda: (_f().influence('a', 'b', 0.5), _f().apply('a', 10.0), _f().reputation('b') != 0.0)[2]),
+    ("apply", _case_apply),
+    ("propagate", _case_propagate),
     ("clamp", lambda: (_f().apply('a', 1000.0), _f().reputation('a') <= 100.0 + 1e-9)[1]),
     ("idempotent", lambda: isinstance(_f().apply('a', 1.0), bool)),
     ("bad_name", lambda: _raises(lambda: _f().apply('', 1.0))),
